@@ -1,0 +1,94 @@
+<main class="category-page">
+  <a routerLink="/" class="back-link">Back to products</a>
+
+  @if (loading()) {
+    <p class="status">Loading product categories...</p>
+  } @else {
+    @if (detail(); as item) {
+      <section class="detail-header">
+        <div>
+        <p class="eyebrow">Product categories</p>
+        <h1>{{ item.product.name }}</h1>
+        <p>{{ item.product.description || 'No description' }}</p>
+      </div>
+      <div class="price-box">
+        <span>Price</span>
+        <strong>{{ +item.product.price | currency }}</strong>
+      </div>
+    </section>
+
+    @if (error()) {
+      <p class="alert">{{ error() }}</p>
+    }
+    @if (message()) {
+      <p class="success">{{ message() }}</p>
+    }
+
+    <section class="content-grid">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Attach categories</h2>
+          <button type="button" class="primary-button" [disabled]="saving()" (click)="saveCategories()">
+            {{ saving() ? 'Saving...' : 'Save categories' }}
+          </button>
+        </div>
+
+        @if (categories().length) {
+          <ul class="category-tree">
+            @for (category of categories(); track category.id) {
+              <ng-container [ngTemplateOutlet]="categoryNode" [ngTemplateOutletContext]="{ category: category }" />
+            }
+          </ul>
+        } @else {
+          <p class="empty">No categories yet.</p>
+        }
+      </section>
+
+      <section class="panel">
+        <h2>Add categories</h2>
+
+        <form class="category-form" [formGroup]="parentCategoryForm" (ngSubmit)="createParentCategory()">
+          <label>
+            <span>Parent category</span>
+            <input formControlName="name" />
+          </label>
+          <button type="submit" class="ghost-button" [disabled]="saving()">Add parent</button>
+        </form>
+
+        <form class="category-form" [formGroup]="childCategoryForm" (ngSubmit)="createChildCategory()">
+          <label>
+            <span>Child category</span>
+            <input formControlName="name" />
+          </label>
+          <label>
+            <span>Parent</span>
+            <select formControlName="parent_id">
+              <option [ngValue]="0">Select parent</option>
+              @for (category of flatCategories(); track category.id) {
+                <option [ngValue]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </label>
+          <button type="submit" class="ghost-button" [disabled]="saving()">Add child</button>
+        </form>
+      </section>
+    </section>
+    }
+  }
+</main>
+
+<ng-template #categoryNode let-category="category">
+  <li>
+    <label class="category-option">
+      <input type="checkbox" [checked]="isSelected(category.id)" (change)="toggleCategory(category.id)" />
+      <span>{{ category.name }}</span>
+    </label>
+    @if (category.children?.length) {
+      <ul>
+        @for (child of category.children; track child.id) {
+          <ng-container [ngTemplateOutlet]="categoryNode" [ngTemplateOutletContext]="{ category: child }" />
+        }
+      </ul>
+    }
+  </li>
+</ng-template>

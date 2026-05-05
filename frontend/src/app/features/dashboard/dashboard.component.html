@@ -1,0 +1,274 @@
+<main class="workspace">
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">Kynetec Dashboard</p>
+      <h1>Products and discounts</h1>
+    </div>
+    <div class="account">
+      <span>{{ user()?.name || user()?.email || 'Signed in' }}</span>
+      <button type="button" class="ghost-button" (click)="logout()">Logout</button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="alert">{{ error() }}</p>
+  }
+
+  <section class="summary-grid" aria-label="Inventory summary">
+    <div>
+      <span>Products</span>
+      <strong>{{ productPagination().total }}</strong>
+    </div>
+    <div>
+      <span>Discounts</span>
+      <strong>{{ discountPagination().total }}</strong>
+    </div>
+    <div>
+      <span>Categories</span>
+      <strong>{{ categoryCount() }}</strong>
+    </div>
+  </section>
+
+  <section class="layout">
+    <aside class="sidebar">
+      <h2>Categories</h2>
+      <button
+        type="button"
+        class="category-button all-products-button"
+        [class.active]="!selectedCategoryId()"
+        [attr.aria-pressed]="!selectedCategoryId()"
+        (click)="showAllProducts()"
+      >
+        <span>All products</span>
+        <span class="category-count">{{ productPagination().total }}</span>
+      </button>
+      @if (categories().length) {
+        <ul class="category-tree">
+          @for (category of categories(); track category.id) {
+            <ng-container [ngTemplateOutlet]="categoryNode" [ngTemplateOutletContext]="{ category: category }" />
+          }
+        </ul>
+      } @else {
+        <p class="empty-copy">No categories returned by the API.</p>
+      }
+    </aside>
+
+    <section class="main-panel">
+      <div class="tabs" role="tablist" aria-label="Resource tabs">
+        <button type="button" [class.active]="activeTab() === 'products'" (click)="activeTab.set('products')">Products</button>
+        <button type="button" [class.active]="activeTab() === 'discounts'" (click)="activeTab.set('discounts')">Discounts</button>
+      </div>
+
+      @if (activeTab() === 'products') {
+        <section class="toolbar">
+          <label class="search-box">
+            <span>Search products</span>
+            <input
+              type="search"
+              [value]="searchTerm()"
+              (input)="searchTerm.set($any($event.target).value); runSearch()"
+              placeholder="Search name, description, category"
+            />
+          </label>
+
+          <div class="segmented" aria-label="Search mode">
+            <button type="button" [class.active]="searchMode() === 'like'" (click)="setMode('like')">LIKE</button>
+            <button type="button" [class.active]="searchMode() === 'weighted'" (click)="setMode('weighted')">Weighted</button>
+            <button type="button" [class.active]="searchMode() === 'fulltext'" (click)="setMode('fulltext')">Full-text</button>
+          </div>
+        </section>
+
+        <section class="editor-band">
+          <h2>{{ editingProductId() ? 'Edit product' : 'New product' }}</h2>
+          <form class="resource-form" [formGroup]="productForm" (ngSubmit)="saveProduct()">
+            <label>
+              <span>Name</span>
+              <input formControlName="name" />
+            </label>
+            <label>
+              <span>Price</span>
+              <input type="number" min="0" step="0.01" formControlName="price" />
+            </label>
+            <label class="wide">
+              <span>Description</span>
+              <input formControlName="description" />
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="primary-button" [disabled]="saving()">{{ editingProductId() ? 'Update' : 'Create' }}</button>
+              <button type="button" class="ghost-button" (click)="resetProductForm()">Clear</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="table-shell">
+          @if (loading()) {
+            <p class="empty-copy">Loading products...</p>
+          } @else if (visibleProducts().length) {
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Categories</th>
+                  <th>Price</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (product of visibleProducts(); track product.id) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/products', product.id]" class="entity-link">{{ product.name }}</a>
+                      <small>{{ product.description || 'No description' }}</small>
+                    </td>
+                    <td>
+                      <div class="chip-row">
+                        @for (category of product.categories || []; track category.id) {
+                          <span class="chip">{{ category.name }}</span>
+                        }
+                      </div>
+                    </td>
+                    <td>{{ +product.price | currency }}</td>
+                    <td class="row-actions">
+                      <button type="button" (click)="editProduct(product)">Edit</button>
+                      <a [routerLink]="['/products', product.id, 'categories']" class="row-link">Categories</a>
+                      <button type="button" class="danger" (click)="deleteProduct(product.id)">Delete</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <div class="pagination-bar" aria-label="Products pagination">
+              <span>
+                Page {{ displayedProductPagination().current_page }} of {{ displayedProductLastPage() }}
+                · {{ displayedProductPagination().total }} products
+              </span>
+              <div>
+                <button
+                  type="button"
+                  class="ghost-button"
+                  [disabled]="hasClientProductFilter() || displayedProductPagination().current_page <= 1"
+                  (click)="setProductPage(productPagination().current_page - 1)"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  class="ghost-button"
+                  [disabled]="hasClientProductFilter() || displayedProductPagination().current_page >= displayedProductLastPage()"
+                  (click)="setProductPage(productPagination().current_page + 1)"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          } @else {
+            <p class="empty-copy">No matching products.</p>
+          }
+        </section>
+      } @else {
+        <section class="editor-band">
+          <h2>{{ editingDiscountId() ? 'Edit discount' : 'New discount' }}</h2>
+          <form class="resource-form" [formGroup]="discountForm" (ngSubmit)="saveDiscount()">
+            <label>
+              <span>Title</span>
+              <input formControlName="title" />
+            </label>
+            <label>
+              <span>Type</span>
+              <select formControlName="type">
+                <option value="percentage">Percentage</option>
+                <option value="fixed">Fixed</option>
+              </select>
+            </label>
+            <label>
+              <span>Value</span>
+              <input type="number" min="0" step="0.01" formControlName="value" />
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="primary-button" [disabled]="saving()">{{ editingDiscountId() ? 'Update' : 'Create' }}</button>
+              <button type="button" class="ghost-button" (click)="resetDiscountForm()">Clear</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="table-shell">
+          @if (loading()) {
+            <p class="empty-copy">Loading discounts...</p>
+          } @else if (discounts().length) {
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Type</th>
+                  <th>Value</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (discount of discounts(); track discount.id) {
+                  <tr>
+                    <td>{{ discount.title }}</td>
+                    <td><span class="chip">{{ discount.type }}</span></td>
+                    <td>{{ discountLabel(discount) }}</td>
+                    <td class="row-actions">
+                      <button type="button" (click)="editDiscount(discount)">Edit</button>
+                      <button type="button" class="danger" (click)="deleteDiscount(discount.id)">Delete</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <div class="pagination-bar" aria-label="Discounts pagination">
+              <span>
+                Page {{ discountPagination().current_page }} of {{ discountLastPage() }}
+                · {{ discountPagination().total }} discounts
+              </span>
+              <div>
+                <button
+                  type="button"
+                  class="ghost-button"
+                  [disabled]="discountPagination().current_page <= 1"
+                  (click)="setDiscountPage(discountPagination().current_page - 1)"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  class="ghost-button"
+                  [disabled]="discountPagination().current_page >= discountLastPage()"
+                  (click)="setDiscountPage(discountPagination().current_page + 1)"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          } @else {
+            <p class="empty-copy">No discounts found.</p>
+          }
+        </section>
+      }
+    </section>
+  </section>
+</main>
+
+<ng-template #categoryNode let-category="category">
+  <li>
+    <button
+      type="button"
+      class="category-button"
+      [class.active]="selectedCategoryId() === category.id"
+      [attr.aria-pressed]="selectedCategoryId() === category.id"
+      (click)="selectCategory(category.id)"
+    >
+      <span>{{ category.name }}</span>
+      <span class="category-count">{{ categoryProductCount(category.id) }}</span>
+    </button>
+    @if (category.children?.length) {
+      <ul>
+        @for (child of category.children; track child.id) {
+          <ng-container [ngTemplateOutlet]="categoryNode" [ngTemplateOutletContext]="{ category: child }" />
+        }
+      </ul>
+    }
+  </li>
+</ng-template>

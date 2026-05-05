@@ -1,0 +1,107 @@
+<main class="detail-page">
+  <a routerLink="/" class="back-link">Back to products</a>
+
+  @if (loading()) {
+    <p class="status">Loading product...</p>
+  } @else if (error()) {
+    <p class="alert">{{ error() }}</p>
+  } @else {
+    @if (detail(); as item) {
+      <section class="detail-header">
+      <div>
+        <p class="eyebrow">Product detail</p>
+        <h1>{{ item.product.name }}</h1>
+        <p>{{ item.product.description || 'No description' }}</p>
+      </div>
+      <div class="price-box">
+        <span>Final price</span>
+        <strong>{{ +item.pricing.final_price | currency }}</strong>
+        
+      </div>
+    </section>
+
+    <section class="price-grid" aria-label="Calculated pricing">
+      <div>
+        <span>Original</span>
+        <strong>{{ +item.pricing.original_price | currency }}</strong>
+      </div>
+      <div>
+        <span>Total discount</span>
+        <strong>{{ +item.pricing.total_discount | currency }}</strong>
+      </div>
+      <div>
+        <span>Final</span>
+        <strong>{{ +item.pricing.final_price | currency }}</strong>
+      </div>
+    </section>
+
+    <section class="discount-apply">
+      <div>
+        <h2>Apply discount</h2>
+        <p>Use a coupon code.</p>
+      </div>
+      <div class="discount-form">
+        <input
+          type="text"
+          [value]="discountInput()"
+          (input)="discountInput.set($any($event.target).value)"
+          placeholder="Coupon code"
+        />
+        <button type="button" [disabled]="applyingDiscount()" (click)="applyDiscount()">
+          {{ applyingDiscount() ? 'Applying...' : 'Apply discount' }}
+        </button>
+      </div>
+      @if (discountMessage()) {
+        <p class="success">{{ discountMessage() }}</p>
+      }
+      @if (discountError()) {
+        <p class="field-error">{{ discountError() }}</p>
+      }
+    </section>
+
+    <section class="content-grid">
+      <div class="panel">
+        <h2>Categories</h2>
+        @if (item.product.categories?.length) {
+          <div class="chip-row">
+            @for (category of item.product.categories; track category.id) {
+              <span class="chip">{{ category.name }}</span>
+            }
+          </div>
+        } @else {
+          <p class="empty">No categories assigned.</p>
+        }
+        <div class="price-box-link">
+          <a [routerLink]="['/products', item.product.id, 'categories']">Edit categories</a>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Discounts</h2>
+        @if (discountRows().length) {
+          <table>
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (discount of discountRows(); track discount.id) {
+                <tr>
+                  <td>{{ discount.title }}</td>
+                  <td>{{ discount.type }}</td>
+                  <td>{{ discountLabel(discount) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="empty">No discounts applied.</p>
+        }
+      </div>
+    </section>
+    }
+  }
+</main>
